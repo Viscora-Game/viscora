@@ -705,7 +705,6 @@ async def get_debug_users():
     for u in users:
         debug_info.append({
             'userId': u.get('userId'),
-            'googleEmail': u.get('googleEmail'),
             'syncCode': u.get('syncCode'),
             'totalCrystals': u.get('saveData', {}).get('totalCrystals'),
             'spentCrystals': u.get('saveData', {}).get('spentCrystals'),
