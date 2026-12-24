@@ -705,7 +705,6 @@ async def get_debug_users():
     for u in users:
         debug_info.append({
             'userId': u.get('userId'),
-            'syncCode': u.get('syncCode') if str(u.get('userId') or '').startswith(('esle_', 'gpg_')) else None,
             'totalCrystals': u.get('saveData', {}).get('totalCrystals'),
             'spentCrystals': u.get('saveData', {}).get('spentCrystals'),
             'avatar': u.get('saveData', {}).get('avatar'),
