@@ -705,7 +705,6 @@ async def get_debug_users():
     for u in users:
         debug_info.append({
             'userId': u.get('userId'),
-            'syncCode': u.get('syncCode'),
             'totalCrystals': u.get('saveData', {}).get('totalCrystals'),
             'spentCrystals': u.get('saveData', {}).get('spentCrystals'),
             'avatar': u.get('saveData', {}).get('avatar'),
@@ -985,6 +984,47 @@ async def post_user_restore(request: Request):
         }
     else:
         return JSONResponse(status_code=404, content={'error': 'Geçersiz veya bulunamayan kurtarma kodu.'})
+
+def _esle_norm_tag(tag):
+    import unicodedata
+    t = unicodedata.normalize('NFC', str(tag or '').strip())
+    return t.replace('İ', 'i').replace('I', 'ı').lower()
+
+# Eşle Gitsin 3D: kaydı senkron kodu listesine ihtiyaç duymadan geri yükler (yalnızca oyun ilerlemesi döner)
+@app.post("/api/esle-gitsin/restore")
+async def post_esle_gitsin_restore(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={'error': 'Geçersiz istek.'})
+    user_id = body.get('userId')
+    full_tag = body.get('fullTag')
+    prefixes = ('esle_', 'gpg_')
+    if not isinstance(user_id, str) or not user_id.startswith(prefixes):
+        return JSONResponse(status_code=400, content={'error': 'Geçersiz userId.'})
+
+    record = get_user_by_id(user_id)
+    if record is None and isinstance(full_tag, str) and '#' in full_tag:
+        wanted = _esle_norm_tag(full_tag)
+        matches = [
+            u for u in read_users_db()
+            if str(u.get('userId') or '').startswith(prefixes)
+            and _esle_norm_tag((u.get('saveData') or {}).get('authorName')) == wanted
+        ]
+        if matches:
+            record = max(matches, key=lambda u: (u.get('saveData') or {}).get('totalCrystals') or 0)
+    if record is None:
+        return JSONResponse(status_code=404, content={'error': 'Kayıt bulunamadı.'})
+
+    save = record.get('saveData') or {}
+    allowed = ('authorName', 'totalCrystals', 'spentCrystals', 'avatar', 'goldCoins', 'puzzleDataStr')
+    return {
+        'status': 'success',
+        'saveData': {k: save[k] for k in allowed if k in save},
+        'lastUpdated': record.get('lastUpdated')
+    }
 
 @app.post("/api/admin/search-users")
 async def post_admin_search_users(request: Request):
